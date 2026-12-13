@@ -13,6 +13,7 @@ A lightweight, client-side web app that calculates loan EMI and generates a full
   - **PDF** — landscape A4 with a branded header, summary cards, and a paginated table (via jsPDF + AutoTable)
   - **JPG** — high-resolution (2×) screenshot of the report (via html2canvas)
 - **Tenure Unit Toggle** — switch the tenure field between **Months** and **Years** with a pill toggle; years are converted to months internally before calculation, and the summary card shows both (e.g. `3 years (36 months)`)
+- **Installment Calendar Months** — optionally enter the first installment month in `MMM-YY` format (e.g. `Jan-26`, case-insensitive). The schedule, CSV and PDF then gain an **Installment Month** column next to the month number (`Jan-26`, `Feb-26`, … rolling over year ends), and the Tenure card shows the repayment period (e.g. `Jan-26 to Dec-28`). Leave it empty and the report is exactly as before. Two-digit years are read as `20YY`.
 - **Input Validation** — inline errors for empty, non-integer, or non-positive values
 - **Fully Responsive** — adapts to mobile (≤480 px), tablet (≤768 px), and laptop/desktop
 
@@ -23,6 +24,7 @@ A lightweight, client-side web app that calculates loan EMI and generates a full
 | Loan Amount              | Integer | Principal loan amount                                            |
 | Annual Interest Rate (%) | Decimal | Yearly interest rate, e.g. `12` or `10.5`                       |
 | Loan Tenure              | Integer | Repayment period — enter in **Months** or **Years** (toggle to switch) |
+| First Installment        | Text (optional) | Month of the first EMI in `MMM-YY` format, e.g. `Jan-26`          |
 
 ## Tech Stack
 

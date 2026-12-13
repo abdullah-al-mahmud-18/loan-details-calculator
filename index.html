@@ -58,6 +58,20 @@
           <span class="error" id="tenureError"></span>
         </div>
 
+        <div class="form-group">
+          <label for="startMonth">First Installment (MMM-YY)</label>
+          <input
+            type="text"
+            id="startMonth"
+            placeholder="e.g. Jan-26 (optional)"
+            maxlength="6"
+            autocomplete="off"
+            autocapitalize="off"
+            spellcheck="false"
+          />
+          <span class="error" id="startMonthError"></span>
+        </div>
+
         <div class="btn-row">
           <button type="submit" id="calcBtn">Calculate</button>
           <button type="button" id="resetBtn">Reset</button>
@@ -77,6 +91,7 @@
           <div class="summary-card">
             <span class="label">Tenure</span>
             <span class="value" id="s-tenure"></span>
+            <span class="sub hidden" id="s-period"></span>
           </div>
           <div class="summary-card highlight">
             <span class="label">Monthly Installment (EMI)</span>
@@ -103,6 +118,7 @@
             <thead>
               <tr>
                 <th>Month</th>
+                <th id="periodHeader" class="period-col hidden">Installment Month</th>
                 <th>Opening Balance</th>
                 <th>Principal Paid</th>
                 <th>Interest Paid</th>

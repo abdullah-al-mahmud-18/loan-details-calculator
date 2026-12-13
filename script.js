@@ -28,6 +28,33 @@ function fmt(n) {
   return n.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 }
 
+// ── Installment month (MMM-YY) helpers ─────────────────────────────────────
+
+const MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
+                     'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+// Parse "Jan-26" (case-insensitive) → { monthIndex: 0, year: 2026 }, or null if invalid.
+// Two-digit years are taken as 20YY.
+function parseStartMonth(raw) {
+  const m = /^([A-Za-z]{3})-(\d{2})$/.exec(raw);
+  if (!m) return null;
+  const monthIndex = MONTH_NAMES.findIndex(n => n.toLowerCase() === m[1].toLowerCase());
+  if (monthIndex === -1) return null;
+  return { monthIndex, year: 2000 + Number(m[2]) };
+}
+
+// Label for the installment that falls `offset` months after the start month.
+function periodLabel(start, offset) {
+  const total = start.monthIndex + offset;
+  const year  = start.year + Math.floor(total / 12);
+  return `${MONTH_NAMES[total % 12]}-${String(year % 100).padStart(2, '0')}`;
+}
+
+// Stops Excel / Sheets from auto-converting "Jan-26" into a date (26 January).
+function csvText(s) {
+  return `"=""${s}"""`;
+}
+
 function getVal(id) {
   return document.getElementById(id).value.trim();
 }
@@ -48,6 +75,7 @@ function validate() {
   const amtRaw  = getVal('loanAmount');
   const rateRaw = getVal('interestRate');
   const tenRaw  = getVal('tenure');
+  const startRaw = getVal('startMonth');
 
   if (amtRaw === '') {
     setError('loanAmount', 'Loan amount is required.');
@@ -79,6 +107,14 @@ function validate() {
     setError('tenure', '');
   }
 
+  // Optional: only validated when provided
+  if (startRaw !== '' && !parseStartMonth(startRaw)) {
+    setError('startMonth', 'Use MMM-YY format, e.g. Jan-26.');
+    ok = false;
+  } else {
+    setError('startMonth', '');
+  }
+
   return ok;
 }
 
@@ -93,7 +129,8 @@ function calcEMI(principal, annualRate, months) {
 
 // ── Build amortisation schedule ────────────────────────────────────────────
 
-function buildSchedule(principal, annualRate, months) {
+// `start` is optional ({ monthIndex, year }); when given, each row gets a MMM-YY `period`.
+function buildSchedule(principal, annualRate, months, start = null) {
   const emi         = calcEMI(principal, annualRate, months);
   const monthlyRate = annualRate / 12 / 100;
   const rows        = [];
@@ -107,7 +144,8 @@ function buildSchedule(principal, annualRate, months) {
     if (m === months) principalPaid = balance; // clear floating-point residue on last month
 
     const closing = Math.max(0, opening - principalPaid);
-    rows.push({ month: m, opening, principalPaid, interestPaid, closing });
+    const period  = start ? periodLabel(start, m - 1) : null;
+    rows.push({ month: m, period, opening, principalPaid, interestPaid, closing });
     balance = closing;
   }
 
@@ -127,12 +165,19 @@ function renderReport(principal, annualRate, months, emi, rows, tenureLabel) {
   document.getElementById('s-total').textContent    = fmt(totalPaid);
   document.getElementById('s-interest').textContent = fmt(totalInterest);
 
+  const hasPeriod = rows.length > 0 && rows[0].period !== null;
+  const periodEl  = document.getElementById('s-period');
+  periodEl.textContent = hasPeriod ? `${rows[0].period} to ${rows[rows.length - 1].period}` : '';
+  periodEl.classList.toggle('hidden', !hasPeriod);
+  document.getElementById('periodHeader').classList.toggle('hidden', !hasPeriod);
+
   scheduleBody.innerHTML = '';
   rows.forEach(r => {
     const tr = document.createElement('tr');
     const closingClass = r.closing < 0.005 ? ' class="closing-zero"' : '';
     tr.innerHTML = `
-      <td>${r.month}</td>
+      <td>${r.month}</td>${hasPeriod ? `
+      <td class="period-col">${r.period}</td>` : ''}
       <td>${fmt(r.opening)}</td>
       <td>${fmt(r.principalPaid)}</td>
       <td>${fmt(r.interestPaid)}</td>
@@ -150,20 +195,32 @@ function renderReport(principal, annualRate, months, emi, rows, tenureLabel) {
 function exportCSV(principal, annualRate, months, emi, rows) {
   const totalPaid     = emi * months;
   const totalInterest = totalPaid - principal;
+  const hasPeriod     = rows.length > 0 && rows[0].period !== null;
 
-  const lines = [
-    'Loan Taken,,Interest Rate,Tenure,',
-    `${principal},,${annualRate.toFixed(3)},${months},`,
-    ',,,,',
-    `Installment Per Month,,Total to be Paid after ${months} Months,Total Interest to be Paid,`,
-    `"${fmt(emi)}",,${Math.round(totalPaid)},${Math.round(totalInterest)},`,
-    ',,,,',
-    'Month,Starting Principal Amount,Principal Amount Paid,Interest Paid,Remaining Principal Amount',
-  ];
+  const lines = hasPeriod
+    ? [
+        'Loan Taken,,Interest Rate,Tenure,First Installment,',
+        `${principal},,${annualRate.toFixed(3)},${months},${csvText(rows[0].period)},`,
+        ',,,,,',
+        `Installment Per Month,,Total to be Paid after ${months} Months,Total Interest to be Paid,Last Installment,`,
+        `"${fmt(emi)}",,${Math.round(totalPaid)},${Math.round(totalInterest)},${csvText(rows[rows.length - 1].period)},`,
+        ',,,,,',
+        'Month,Installment Month,Starting Principal Amount,Principal Amount Paid,Interest Paid,Remaining Principal Amount',
+      ]
+    : [
+        'Loan Taken,,Interest Rate,Tenure,',
+        `${principal},,${annualRate.toFixed(3)},${months},`,
+        ',,,,',
+        `Installment Per Month,,Total to be Paid after ${months} Months,Total Interest to be Paid,`,
+        `"${fmt(emi)}",,${Math.round(totalPaid)},${Math.round(totalInterest)},`,
+        ',,,,',
+        'Month,Starting Principal Amount,Principal Amount Paid,Interest Paid,Remaining Principal Amount',
+      ];
 
   rows.forEach(r => {
     lines.push([
       r.month,
+      ...(hasPeriod ? [csvText(r.period)] : []),
       `"${fmt(r.opening)}"`,
       `"${fmt(r.principalPaid)}"`,
       `"${fmt(r.interestPaid)}"`,
@@ -184,6 +241,10 @@ function exportPDF(principal, annualRate, months, emi, rows) {
   const doc        = new jsPDF({ orientation: 'landscape', unit: 'pt', format: 'a4' });
   const totalPaid     = emi * months;
   const totalInterest = totalPaid - principal;
+  const hasPeriod     = rows.length > 0 && rows[0].period !== null;
+  const tenureText    = hasPeriod
+    ? `${months} months (${rows[0].period} to ${rows[rows.length - 1].period})`
+    : months + ' months';
 
   const brandBlue  = [37, 99, 235];
   const lightBlue  = [239, 246, 255];
@@ -204,7 +265,7 @@ function exportPDF(principal, annualRate, months, emi, rows) {
   const cards = [
     ['Loan Amount',          fmt(principal)],
     ['Annual Interest Rate', annualRate + ' %'],
-    ['Tenure',               months + ' months'],
+    ['Tenure',               tenureText],
     ['Monthly EMI',          fmt(emi)],
     ['Total Payable',        fmt(totalPaid)],
     ['Total Interest',       fmt(totalInterest)],
@@ -245,11 +306,20 @@ function exportPDF(principal, annualRate, months, emi, rows) {
   // Amortisation table
   const tableY = summaryY + 2 * (cardH + cardGap) + 20;
 
+  const head = ['Month', 'Opening Balance', 'Principal Paid', 'Interest Paid', 'Closing Balance'];
+  if (hasPeriod) head.splice(1, 0, 'Installment Month');
+
+  // Month no. is centred, the optional installment-month column too, amounts right-aligned.
+  const columnStyles = { 0: { halign: 'center', fontStyle: 'bold', textColor: mutedText } };
+  if (hasPeriod) columnStyles[1] = { halign: 'center', fontStyle: 'bold' };
+  for (let c = hasPeriod ? 2 : 1; c < head.length; c++) columnStyles[c] = { halign: 'right' };
+
   doc.autoTable({
     startY: tableY,
-    head: [['Month', 'Opening Balance', 'Principal Paid', 'Interest Paid', 'Closing Balance']],
+    head: [head],
     body: rows.map(r => [
       r.month,
+      ...(hasPeriod ? [r.period] : []),
       fmt(r.opening),
       fmt(r.principalPaid),
       fmt(r.interestPaid),
@@ -268,13 +338,7 @@ function exportPDF(principal, annualRate, months, emi, rows) {
       fontStyle: 'bold',
       halign: 'right',
     },
-    columnStyles: {
-      0: { halign: 'center', fontStyle: 'bold', textColor: mutedText },
-      1: { halign: 'right' },
-      2: { halign: 'right' },
-      3: { halign: 'right' },
-      4: { halign: 'right' },
-    },
+    columnStyles,
     alternateRowStyles: { fillColor: [248, 250, 252] },
     margin: { left: 40, right: 40 },
     didDrawPage: (data) => {
@@ -344,7 +408,14 @@ form.addEventListener('submit', e => {
     ? `${tenureRaw} year${tenureRaw !== 1 ? 's' : ''} (${months} months)`
     : `${months} months`;
 
-  const { emi, rows } = buildSchedule(principal, annualRate, months);
+  const startRaw = getVal('startMonth');
+  const start    = startRaw === '' ? null : parseStartMonth(startRaw);
+  if (start) {
+    // Normalise what the user typed, e.g. "jan-26" → "Jan-26"
+    document.getElementById('startMonth').value = periodLabel(start, 0);
+  }
+
+  const { emi, rows } = buildSchedule(principal, annualRate, months, start);
   lastCalc = { principal, annualRate, months, emi, rows };
 
   renderReport(principal, annualRate, months, emi, rows, tenureLabel);
@@ -369,7 +440,7 @@ document.getElementById('exportJpgBtn').addEventListener('click', () => {
 
 resetBtn.addEventListener('click', () => {
   form.reset();
-  ['loanAmount', 'interestRate', 'tenure'].forEach(id => setError(id, ''));
+  ['loanAmount', 'interestRate', 'tenure', 'startMonth'].forEach(id => setError(id, ''));
   setTenureUnit('months');
   reportDiv.classList.add('hidden');
   lastCalc = null;

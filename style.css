@@ -53,7 +53,7 @@ form {
   padding: clamp(1rem, 3vw, 1.75rem);
   box-shadow: var(--shadow);
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(4, 1fr);
   gap: 1.1rem 1.25rem;
   margin-bottom: 1.75rem;
 }
@@ -77,7 +77,8 @@ label {
   text-overflow: ellipsis;
 }
 
-input[type="number"] {
+input[type="number"],
+input[type="text"] {
   width: 100%;
   padding: 0.65rem 0.85rem;
   border: 1.5px solid var(--border);
@@ -97,7 +98,8 @@ input[type="number"]::-webkit-outer-spin-button {
   opacity: 1;
 }
 
-input[type="number"]:focus {
+input[type="number"]:focus,
+input[type="text"]:focus {
   outline: none;
   border-color: var(--brand);
   box-shadow: 0 0 0 3px rgba(37,99,235,0.15);
@@ -267,6 +269,12 @@ button:active {
   word-break: break-all;
 }
 
+.summary-card .sub {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--muted);
+}
+
 .summary-card.highlight .value {
   color: var(--brand-dark);
   font-size: clamp(1rem, 2.2vw, 1.35rem);
@@ -375,9 +383,26 @@ tbody td:first-child {
   color: var(--muted);
 }
 
+thead th.period-col,
+tbody td.period-col {
+  text-align: center;
+}
+
+tbody td.period-col {
+  font-weight: 600;
+}
+
 tbody td.closing-zero {
   color: var(--success);
   font-weight: 700;
+}
+
+/* ── Small laptop: 4 form fields get too narrow, use 2 × 2 ── */
+
+@media (max-width: 900px) {
+  form {
+    grid-template-columns: 1fr 1fr;
+  }
 }
 
 /* ── Tablet: 481px – 768px ── */
