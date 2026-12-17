@@ -30,8 +30,10 @@ body {
   -webkit-text-size-adjust: 100%;
 }
 
+/* Wide enough that the full schedule table fits without horizontal scrolling
+   from Chrome's "Laptop" preset (1024px) upwards; tablets and phones may scroll. */
 .container {
-  max-width: 1000px;
+  max-width: 1400px;
   margin: 0 auto;
   width: 100%;
 }
@@ -346,7 +348,8 @@ thead th {
   padding: 0.75rem 0.9rem;
   text-align: right;
   font-weight: 600;
-  white-space: nowrap;
+  white-space: normal; /* long headers wrap onto two lines only when space runs out */
+  vertical-align: bottom;
   position: sticky;
   top: 0;
   z-index: 1;
@@ -395,6 +398,20 @@ tbody td.period-col {
 tbody td.closing-zero {
   color: var(--success);
   font-weight: 700;
+}
+
+/* ── Laptop: 1024px – 1439px — tighten the table so all columns fit ── */
+
+@media (max-width: 1439px) {
+  table {
+    font-size: 0.84rem;
+  }
+
+  thead th,
+  tbody td {
+    padding-left: 0.55rem;
+    padding-right: 0.55rem;
+  }
 }
 
 /* ── Small laptop: 4 form fields get too narrow, use 2 × 2 ── */

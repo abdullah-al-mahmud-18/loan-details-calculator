@@ -6,7 +6,7 @@ A lightweight, client-side web app that calculates loan EMI and generates a full
 
 - **EMI Calculation** — uses the standard reducing-balance formula:  
   `EMI = P × r × (1 + r)ⁿ / ((1 + r)ⁿ − 1)`
-- **Amortisation Schedule** — month-by-month breakdown of opening balance, principal paid, interest paid, and closing balance for the full loan tenure
+- **Amortisation Schedule** — month-by-month breakdown of opening balance, principal paid, principal paid so far, principal remaining, interest paid, and interest paid so far for the full loan tenure
 - **Summary Cards** — instant view of EMI, total amount payable, and total interest payable
 - **Export Options**
   - **CSV** — same layout as the original spreadsheet, ready to open in Excel / Google Sheets
@@ -15,7 +15,7 @@ A lightweight, client-side web app that calculates loan EMI and generates a full
 - **Tenure Unit Toggle** — switch the tenure field between **Months** and **Years** with a pill toggle; years are converted to months internally before calculation, and the summary card shows both (e.g. `3 years (36 months)`)
 - **Installment Calendar Months** — optionally enter the first installment month in `MMM-YY` format (e.g. `Jan-26`, case-insensitive). The schedule, CSV and PDF then gain an **Installment Month** column next to the month number (`Jan-26`, `Feb-26`, … rolling over year ends), and the Tenure card shows the repayment period (e.g. `Jan-26 to Dec-28`). Leave it empty and the report is exactly as before. Two-digit years are read as `20YY`.
 - **Input Validation** — inline errors for empty, non-integer, or non-positive values
-- **Fully Responsive** — adapts to mobile (≤480 px), tablet (≤768 px), and laptop/desktop
+- **Fully Responsive** — adapts to mobile (≤480 px), tablet (≤768 px), and laptop/desktop; the full schedule table fits without horizontal scrolling from 1024 px (Chrome's "Laptop" preset) upwards, while tablets and phones scroll the table sideways
 
 ## Input Fields
 

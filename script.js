@@ -135,6 +135,8 @@ function buildSchedule(principal, annualRate, months, start = null) {
   const monthlyRate = annualRate / 12 / 100;
   const rows        = [];
   let   balance     = principal;
+  let   principalSoFar = 0;
+  let   interestSoFar  = 0;
 
   for (let m = 1; m <= months; m++) {
     const interestPaid  = balance * monthlyRate;
@@ -145,7 +147,16 @@ function buildSchedule(principal, annualRate, months, start = null) {
 
     const closing = Math.max(0, opening - principalPaid);
     const period  = start ? periodLabel(start, m - 1) : null;
-    rows.push({ month: m, period, opening, principalPaid, interestPaid, closing });
+    principalSoFar += principalPaid;
+    interestSoFar  += interestPaid;
+    // Clamp so floating-point residue never shows as "-0.00" on the last row
+    const principalRemaining = m === months ? 0 : Math.max(0, principal - principalSoFar);
+    rows.push({
+      month: m, period, opening,
+      principalPaid, principalSoFar, principalRemaining,
+      interestPaid, interestSoFar,
+      closing,
+    });
     balance = closing;
   }
 
@@ -174,14 +185,15 @@ function renderReport(principal, annualRate, months, emi, rows, tenureLabel) {
   scheduleBody.innerHTML = '';
   rows.forEach(r => {
     const tr = document.createElement('tr');
-    const closingClass = r.closing < 0.005 ? ' class="closing-zero"' : '';
     tr.innerHTML = `
       <td>${r.month}</td>${hasPeriod ? `
       <td class="period-col">${r.period}</td>` : ''}
       <td>${fmt(r.opening)}</td>
       <td>${fmt(r.principalPaid)}</td>
+      <td>${fmt(r.principalSoFar)}</td>
+      <td${r.principalRemaining < 0.005 ? ' class="closing-zero"' : ''}>${fmt(r.principalRemaining)}</td>
       <td>${fmt(r.interestPaid)}</td>
-      <td${closingClass}>${fmt(r.closing)}</td>
+      <td>${fmt(r.interestSoFar)}</td>
     `;
     scheduleBody.appendChild(tr);
   });
@@ -199,22 +211,22 @@ function exportCSV(principal, annualRate, months, emi, rows) {
 
   const lines = hasPeriod
     ? [
-        'Loan Taken,,Interest Rate,Tenure,First Installment,',
-        `${principal},,${annualRate.toFixed(3)},${months},${csvText(rows[0].period)},`,
-        ',,,,,',
-        `Installment Per Month,,Total to be Paid after ${months} Months,Total Interest to be Paid,Last Installment,`,
-        `"${fmt(emi)}",,${Math.round(totalPaid)},${Math.round(totalInterest)},${csvText(rows[rows.length - 1].period)},`,
-        ',,,,,',
-        'Month,Installment Month,Starting Principal Amount,Principal Amount Paid,Interest Paid,Remaining Principal Amount',
+        'Loan Taken,,Interest Rate,Tenure,First Installment,,,',
+        `${principal},,${annualRate.toFixed(3)},${months},${csvText(rows[0].period)},,,`,
+        ',,,,,,,',
+        `Installment Per Month,,Total to be Paid after ${months} Months,Total Interest to be Paid,Last Installment,,,`,
+        `"${fmt(emi)}",,${Math.round(totalPaid)},${Math.round(totalInterest)},${csvText(rows[rows.length - 1].period)},,,`,
+        ',,,,,,,',
+        'Month,Installment Month,Starting Principal Amount,Principal Amount Paid,Principal Paid so Far,Principal Remaining,Interest Paid,Interest Paid so Far',
       ]
     : [
-        'Loan Taken,,Interest Rate,Tenure,',
-        `${principal},,${annualRate.toFixed(3)},${months},`,
-        ',,,,',
-        `Installment Per Month,,Total to be Paid after ${months} Months,Total Interest to be Paid,`,
-        `"${fmt(emi)}",,${Math.round(totalPaid)},${Math.round(totalInterest)},`,
-        ',,,,',
-        'Month,Starting Principal Amount,Principal Amount Paid,Interest Paid,Remaining Principal Amount',
+        'Loan Taken,,Interest Rate,Tenure,,,',
+        `${principal},,${annualRate.toFixed(3)},${months},,,`,
+        ',,,,,,',
+        `Installment Per Month,,Total to be Paid after ${months} Months,Total Interest to be Paid,,,`,
+        `"${fmt(emi)}",,${Math.round(totalPaid)},${Math.round(totalInterest)},,,`,
+        ',,,,,,',
+        'Month,Starting Principal Amount,Principal Amount Paid,Principal Paid so Far,Principal Remaining,Interest Paid,Interest Paid so Far',
       ];
 
   rows.forEach(r => {
@@ -223,8 +235,10 @@ function exportCSV(principal, annualRate, months, emi, rows) {
       ...(hasPeriod ? [csvText(r.period)] : []),
       `"${fmt(r.opening)}"`,
       `"${fmt(r.principalPaid)}"`,
+      `"${fmt(r.principalSoFar)}"`,
+      `"${fmt(r.principalRemaining)}"`,
       `"${fmt(r.interestPaid)}"`,
-      `"${fmt(r.closing)}"`,
+      `"${fmt(r.interestSoFar)}"`,
     ].join(','));
   });
 
@@ -306,7 +320,8 @@ function exportPDF(principal, annualRate, months, emi, rows) {
   // Amortisation table
   const tableY = summaryY + 2 * (cardH + cardGap) + 20;
 
-  const head = ['Month', 'Opening Balance', 'Principal Paid', 'Interest Paid', 'Closing Balance'];
+  const head = ['Month', 'Opening Balance', 'Principal Paid', 'Principal Paid so Far',
+                'Principal Remaining', 'Interest Paid', 'Interest Paid so Far'];
   if (hasPeriod) head.splice(1, 0, 'Installment Month');
 
   // Month no. is centred, the optional installment-month column too, amounts right-aligned.
@@ -322,8 +337,10 @@ function exportPDF(principal, annualRate, months, emi, rows) {
       ...(hasPeriod ? [r.period] : []),
       fmt(r.opening),
       fmt(r.principalPaid),
+      fmt(r.principalSoFar),
+      fmt(r.principalRemaining),
       fmt(r.interestPaid),
-      fmt(r.closing),
+      fmt(r.interestSoFar),
     ]),
     theme: 'grid',
     styles: {
